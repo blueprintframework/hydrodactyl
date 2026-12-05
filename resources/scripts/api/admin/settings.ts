@@ -19,6 +19,10 @@ export interface AdvancedSettings {
     'pterodactyl:client_features:resource_history:samples': number;
 }
 
+export interface McpSettings {
+    'pterodactyl:mcp:enabled': boolean;
+}
+
 export interface MailSettings {
     enabled: boolean;
     'mail:mailers:smtp:host': string;
@@ -73,6 +77,7 @@ export interface TranslationSettings {
 export interface SettingsResponse {
     general: GeneralSettings;
     advanced: AdvancedSettings;
+    mcp: McpSettings;
     mail: MailSettings;
     captcha: CaptchaSettings;
     custom_navigation: CustomNavigationSettings;

@@ -1,16 +1,44 @@
-import { Field, Form, Formik, type FormikHelpers } from 'formik';
-import { useMemo } from 'react';
+import { ChevronDown } from '@gravity-ui/icons';
+import { useStoreState } from 'easy-peasy';
+import { Field, Form, Formik, type FormikHelpers, useField } from 'formik';
+import { useMemo, useState } from 'react';
 import { object, string } from 'yup';
+import { Checkbox } from '@/components/elements/CheckboxNew';
 import { Dialog } from '@/components/elements/dialog';
 import FormikFieldWrapper from '@/components/elements/FormikFieldWrapper';
 import Input from '@/components/elements/Input';
 import SpinnerOverlay from '@/components/elements/SpinnerOverlay';
 import { useTranslation } from '@/i18n/I18nProvider';
+import { mcpScopeKey } from '@/lib/mcp';
 
 interface CreateValues {
     description: string;
     allowedIps: string;
+    mcpScopes: string[];
 }
+
+const MCP_SCOPES = ['read', 'write', 'destructive', 'admin'];
+
+const ScopeCheckbox = ({ scope }: { scope: string }) => {
+    const { t } = useTranslation();
+    const [field, , helpers] = useField<string[]>('mcpScopes');
+    const checked = field.value.includes(scope);
+
+    return (
+        <label htmlFor={`mcp-scope-${scope}`} className='flex cursor-pointer items-center gap-2 text-sm text-zinc-200'>
+            <Checkbox
+                id={`mcp-scope-${scope}`}
+                checked={checked}
+                onCheckedChange={(value) => {
+                    helpers.setValue(
+                        value === true ? [...field.value, scope] : field.value.filter((item) => item !== scope),
+                    );
+                }}
+            />
+            {t(mcpScopeKey(scope))}
+        </label>
+    );
+};
 
 interface CreateApiKeyModalProps {
     open: boolean;
@@ -21,6 +49,9 @@ interface CreateApiKeyModalProps {
 
 export default function CreateApiKeyModal({ open, onClose, onSubmit, isSubmitting = false }: CreateApiKeyModalProps) {
     const { t } = useTranslation();
+    const rootAdmin = useStoreState((state) => state.user.data?.rootAdmin ?? false);
+    const availableScopes = rootAdmin ? MCP_SCOPES : MCP_SCOPES.filter((scope) => scope !== 'admin');
+    const [showMcpScopes, setShowMcpScopes] = useState(false);
 
     const validationSchema = useMemo(
         () =>
@@ -51,7 +82,11 @@ export default function CreateApiKeyModal({ open, onClose, onSubmit, isSubmittin
             confirmDisabled={isSubmitting}
         >
             <Formik
-                initialValues={{ description: '', allowedIps: '' }}
+                initialValues={{
+                    description: '',
+                    allowedIps: '',
+                    mcpScopes: availableScopes.includes('read') ? ['read'] : [],
+                }}
                 validationSchema={validationSchema}
                 onSubmit={onSubmit}
             >
@@ -79,6 +114,46 @@ export default function CreateApiKeyModal({ open, onClose, onSubmit, isSubmittin
                                 className='w-full rounded bg-[#ffffff0d] border border-[#ffffff12] p-3 text-sm text-zinc-100 focus:outline-none focus:border-blue-500'
                             />
                         </FormikFieldWrapper>
+
+                        <div className='rounded-lg border border-mocha-400/60 bg-mocha-500/30'>
+                            <button
+                                type='button'
+                                aria-expanded={showMcpScopes}
+                                onClick={() => setShowMcpScopes((value) => !value)}
+                                className='flex w-full items-start justify-between gap-3 p-3 text-left'
+                            >
+                                <span className='min-w-0'>
+                                    <span className='block text-sm font-medium text-zinc-200'>
+                                        {t('ui.account.api_keys.mcp_advanced_label')}
+                                    </span>
+                                    <span className='mt-0.5 block text-xs text-zinc-400'>
+                                        {t('ui.account.api_keys.mcp_advanced_helper')}
+                                    </span>
+                                </span>
+                                <ChevronDown
+                                    width={18}
+                                    height={18}
+                                    className={
+                                        showMcpScopes
+                                            ? 'mt-0.5 shrink-0 rotate-180 transition-transform'
+                                            : 'mt-0.5 shrink-0 transition-transform'
+                                    }
+                                />
+                            </button>
+
+                            {showMcpScopes && (
+                                <div className='border-t border-mocha-400/60 p-3'>
+                                    <p className='mb-3 text-xs text-zinc-400'>
+                                        {t('ui.account.api_keys.mcp_scopes_helper')}
+                                    </p>
+                                    <div className='grid grid-cols-1 gap-2 sm:grid-cols-2'>
+                                        {availableScopes.map((scope) => (
+                                            <ScopeCheckbox key={scope} scope={scope} />
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+                        </div>
 
                         {/* Hidden submit button — triggered by Dialog confirm */}
                         <button type='submit' className='hidden' />

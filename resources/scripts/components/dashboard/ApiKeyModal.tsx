@@ -35,7 +35,9 @@ const ApiKeyModalContent = ({ apiKey }: Props) => {
                 </pre>
             </div>
 
-            {/* Action Buttons */}
+            {/* Where to connect the agent */}
+            <p className='text-sm text-white-600'>{t('ui.account.api_keys.mcp_settings_hint')}</p>
+
             <div className='flex justify-end space-x-4'>
                 <Button variant='destructive' onClick={() => dismiss()}>
                     {t('ui.common.close')}
