@@ -15,6 +15,7 @@ class SettingsControllerTest extends IntegrationTestCase
     private const KEYS = [
         'settings::pterodactyl:client_features:schedules:per_schedule_task_limit',
         'settings::pterodactyl:client_features:schedules:stuck_timeout',
+        'settings::pterodactyl:mcp:enabled',
     ];
 
     protected function tearDown(): void
@@ -38,7 +39,8 @@ class SettingsControllerTest extends IntegrationTestCase
             ->assertJsonPath('advanced.pterodactyl:client_features:schedules:per_schedule_task_limit', 10)
             ->assertJsonPath('advanced.pterodactyl:client_features:schedules:stuck_timeout', 1800)
             ->assertJsonPath('advanced.pterodactyl:client_features:resource_history:enabled', true)
-            ->assertJsonPath('advanced.pterodactyl:client_features:resource_history:samples', 20);
+            ->assertJsonPath('advanced.pterodactyl:client_features:resource_history:samples', 20)
+            ->assertJsonPath('mcp.pterodactyl:mcp:enabled', false);
     }
 
     /**
@@ -70,6 +72,25 @@ class SettingsControllerTest extends IntegrationTestCase
         $this->assertDatabaseHas('settings', [
             'key' => self::KEYS[1],
             'value' => '3600',
+        ]);
+    }
+
+    /**
+     * Test that the MCP settings are validated and persisted.
+     */
+    public function testMcpSettingsCanBeUpdated()
+    {
+        $user = User::factory()->create(['root_admin' => true]);
+
+        $this->actingAs($user)
+            ->patchJson('/admin/api/settings/mcp', [
+                'pterodactyl:mcp:enabled' => 'true',
+            ])
+            ->assertOk();
+
+        $this->assertDatabaseHas('settings', [
+            'key' => 'settings::pterodactyl:mcp:enabled',
+            'value' => 'true',
         ]);
     }
 
