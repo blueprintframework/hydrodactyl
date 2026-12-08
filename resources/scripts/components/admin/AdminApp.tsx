@@ -2,6 +2,7 @@ import GlobalStylesheet from '@/assets/css/GlobalStylesheet';
 import '@/assets/tailwind.css';
 import '@preact/signals-react';
 import {
+    ChatFeedbackIcon,
     Database02Icon,
     Folder01Icon,
     Home01Icon,
@@ -141,6 +142,7 @@ const AdminShell = () => {
     const NavigationMounts = useRef<HTMLAnchorElement>(null);
     const NavigationSettings = useRef<HTMLAnchorElement>(null);
     const NavigationApi = useRef<HTMLAnchorElement>(null);
+    const NavigationFeedback = useRef<HTMLAnchorElement>(null);
 
     const navItems: AdminNavItem[] = [
         {
@@ -235,14 +237,23 @@ const AdminShell = () => {
         },
     ];
 
+    const feedbackNavItem: AdminNavItem = {
+        to: 'https://forms.blueprint.zip/r/hydrodactyl-feedback',
+        icon: ChatFeedbackIcon,
+        text: t('ui.admin.nav.feedback'),
+        tabName: 'feedback',
+        ref: NavigationFeedback,
+        end: true,
+    };
+
     return (
         <SidebarProvider>
             <HeaderProvider>
                 <div className='flex flex-col w-full h-full relative'>
                     <AppHeader admin />
                     <div className='flex flex-col lg:flex-row h-full w-full overflow-hidden relative'>
-                        <Sidebar navItems={navItems} bottomNavItems={[]} className='hidden lg:flex' />
-                        <MobileSidebar navItems={navItems} admin />
+                        <Sidebar navItems={navItems} bottomNavItems={[feedbackNavItem]} className='hidden lg:flex' />
+                        <MobileSidebar navItems={navItems} bottomNavItems={[feedbackNavItem]} admin />
                         <BottomNav items={navItems} />
                         <MainWrapper>
                             <Suspense fallback={null}>
