@@ -3092,6 +3092,7 @@
                 "buckets": "S3 Buckets",
                 "buckets_short": "Buckets",
                 "databases": "Databases",
+                "feedback": "Feedback",
                 "locations": "Locations",
                 "mounts": "Mounts",
                 "nests": "Nests",
