@@ -16,26 +16,25 @@ const ApiKeyModalContent = ({ apiKey }: Props) => {
     const { dismiss } = useContext(ModalContext);
 
     return (
-        <div className='p-6 space-y-6 max-w-lg mx-auto rounded-lg shadow-lg'>
+        <div className='w-full min-w-0 space-y-6 rounded-lg p-6 shadow-lg'>
             {/* Flash message section */}
             <FlashMessageRender byKey='account' />
 
             {/* Modal Header */}
-            <p className='text-sm text-white-600 mt-2'>{t('ui.account.api_keys.modal_description')}</p>
+            <p className='mt-2 break-words text-sm text-white-600'>{t('ui.account.api_keys.modal_description')}</p>
 
             {/* API Key Display Section */}
-            <div className='relative mt-6'>
-                <pre className='bg-gray-900 text-primary p-4 rounded-lg font-mono overflow-x-auto'>
+            <div className='relative mt-6 min-w-0'>
+                <div className='w-full max-w-full overflow-hidden rounded-lg bg-gray-900 p-4 font-mono text-primary'>
                     <CopyOnClick text={apiKey}>
-                        <code className='text-sm break-words'>{apiKey}</code>
+                        <code className='block whitespace-pre-wrap break-all text-sm'>{apiKey}</code>
                     </CopyOnClick>
-
-                    {/* Copy button with icon */}
-                    <div className='absolute top-2 right-2'></div>
-                </pre>
+                </div>
             </div>
 
-            {/* Action Buttons */}
+            {/* Where to connect the agent */}
+            <p className='break-words text-sm text-white-600'>{t('ui.account.api_keys.mcp_settings_hint')}</p>
+
             <div className='flex justify-end space-x-4'>
                 <Button variant='destructive' onClick={() => dismiss()}>
                     {t('ui.common.close')}

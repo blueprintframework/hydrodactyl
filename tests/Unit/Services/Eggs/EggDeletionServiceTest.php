@@ -4,11 +4,11 @@ namespace Pterodactyl\Tests\Unit\Services\Eggs;
 
 use Mockery\MockInterface;
 use Pterodactyl\Tests\TestCase;
-use Pterodactyl\Contracts\Repository\EggRepositoryInterface;
-use Pterodactyl\Contracts\Repository\ServerRepositoryInterface;
 use Pterodactyl\Services\Eggs\EggDeletionService;
-use Pterodactyl\Exceptions\Service\HasActiveServersException;
+use Pterodactyl\Contracts\Repository\EggRepositoryInterface;
 use Pterodactyl\Exceptions\Service\Egg\HasChildrenException;
+use Pterodactyl\Exceptions\Service\HasActiveServersException;
+use Pterodactyl\Contracts\Repository\ServerRepositoryInterface;
 
 class EggDeletionServiceTest extends TestCase
 {
@@ -34,6 +34,10 @@ class EggDeletionServiceTest extends TestCase
 
         $this->eggRepository->shouldReceive('findCountWhere')
             ->with([['config_from', '=', 1]])
+            ->andReturn(0);
+
+        $this->eggRepository->shouldReceive('findCountWhere')
+            ->with([['copy_script_from', '=', 1]])
             ->andReturn(0);
 
         $this->eggRepository->shouldReceive('delete')
@@ -73,5 +77,26 @@ class EggDeletionServiceTest extends TestCase
         $this->expectException(HasChildrenException::class);
 
         $this->service->handle(3);
+    }
+
+    public function testEggUsedAsScriptSourceCannotBeDeleted()
+    {
+        $this->serverRepository->shouldReceive('findCountWhere')
+            ->with([['egg_id', '=', 4]])
+            ->andReturn(0);
+
+        $this->eggRepository->shouldReceive('findCountWhere')
+            ->with([['config_from', '=', 4]])
+            ->andReturn(0);
+
+        $this->eggRepository->shouldReceive('findCountWhere')
+            ->with([['copy_script_from', '=', 4]])
+            ->andReturn(1);
+
+        $this->eggRepository->shouldNotReceive('delete');
+
+        $this->expectException(HasChildrenException::class);
+
+        $this->service->handle(4);
     }
 }

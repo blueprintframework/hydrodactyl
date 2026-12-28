@@ -37,7 +37,7 @@ class BuildModificationServiceTest extends IntegrationTestCase
         $server = $this->createServerModel();
         $server2 = $this->createServerModel();
 
-        /** @var \Pterodactyl\Models\Allocation[] $allocations */
+        /** @var Allocation[] $allocations */
         $allocations = Allocation::factory()->times(4)->create(['node_id' => $server->node_id, 'notes' => 'Random notes']);
 
         $initialAllocationId = $server->allocation_id;
@@ -84,7 +84,7 @@ class BuildModificationServiceTest extends IntegrationTestCase
     public function testExceptionIsThrownIfRemovingTheDefaultAllocation()
     {
         $server = $this->createServerModel();
-        /** @var \Pterodactyl\Models\Allocation[] $allocations */
+        /** @var Allocation[] $allocations */
         $allocations = Allocation::factory()->times(4)->create(['node_id' => $server->node_id]);
 
         $allocations[0]->update(['server_id' => $server->id]);
@@ -245,6 +245,26 @@ class BuildModificationServiceTest extends IntegrationTestCase
         $this->getService()->handle($server, ['add_allocations' => [$allocation->id]]);
 
         $this->assertDatabaseHas('allocations', ['id' => $allocation->id, 'server_id' => null]);
+    }
+
+    public function testPartialUpdatePreservesUnspecifiedFeatureLimits(): void
+    {
+        $server = $this->createServerModel([
+            'database_limit' => 5,
+            'allocation_limit' => 6,
+            'backup_limit' => 7,
+            'backup_storage_limit' => 8192,
+        ]);
+
+        $this->daemonServerRepository->expects('setServer->sync')->andReturnUndefined();
+
+        $response = $this->getService()->handle($server, ['memory' => 512]);
+
+        $this->assertSame(512, $response->memory);
+        $this->assertSame(5, $response->database_limit);
+        $this->assertSame(6, $response->allocation_limit);
+        $this->assertSame(7, $response->backup_limit);
+        $this->assertSame(8192, $response->backup_storage_limit);
     }
 
     private function getService(): BuildModificationService

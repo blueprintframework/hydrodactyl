@@ -42,6 +42,7 @@ Hydrodactyl is a modern, performance-focused game server management panel forked
 
 - **Reimagined client panel** — a redesigned interface for console, files, databases, backups, network, users, startup, schedules, activity, and software.
 - **Marketplace** — a native plugin and mod installer for Minecraft servers backed by Modrinth, Hangar, and Spiget.
+- **MCP server** — connect AI assistants to your servers and panel administration through scoped account API keys and the Model Context Protocol. Disabled by default; enable it in **Admin → Settings → MCP**. See [docs/mcp.md](docs/mcp.md).
 - **Setup wizard** — guided first-run configuration for new installations.
 - **Logo customization** — custom branding for your panel from the admin dashboard.
 - **S3-compatible backups** — per-node backup storage with any S3-compatible provider.

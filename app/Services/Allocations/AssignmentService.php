@@ -31,99 +31,117 @@ class AssignmentService
     /**
      * Insert allocations into the database and link them to a specific node.
      *
+     * @return array{created: int, skipped: int}
+     *
      * @throws DisplayException
      * @throws CidrOutOfRangeException
      * @throws InvalidPortMappingException
      * @throws PortOutOfRangeException
      * @throws TooManyPortsInRangeException
      */
-    public function handle(Node $node, array $data): void
+    public function handle(Node $node, array $data): array
     {
-        $explode = explode('/', $data['allocation_ip']);
-        if (count($explode) !== 1) {
-            if (!ctype_digit($explode[1]) || ($explode[1] > self::CIDR_MIN_BITS || $explode[1] < self::CIDR_MAX_BITS)) {
+        $input = (string) $data['allocation_ip'];
+        $parts = explode('/', $input);
+        $prefix = null;
+
+        if (count($parts) > 2) {
+            throw new CidrOutOfRangeException();
+        }
+
+        if (count($parts) === 2) {
+            $prefix = $parts[1];
+            if (!ctype_digit($prefix) || (int) $prefix > self::CIDR_MIN_BITS || (int) $prefix < self::CIDR_MAX_BITS) {
                 throw new CidrOutOfRangeException();
             }
         }
 
-        try {
-            // TODO: how should we approach supporting IPv6 with this?
-            // gethostbyname only supports IPv4, but the alternative (dns_get_record) returns
-            // an array of records, which is not ideal for this use case, we need a SINGLE
-            // IP to use, not multiple.
-            $underlying = gethostbyname($data['allocation_ip']);
-            
-            // Validate that gethostbyname returned a valid IP
-            if (!filter_var($underlying, FILTER_VALIDATE_IP)) {
-                throw new DisplayException(__('exceptions.allocations.invalid_ip_resolved', ['ip' => $underlying, 'input' => $data['allocation_ip']]));
-            }
-            
-            $parsed = Network::parse($underlying);
-        } catch (\Exception $exception) {
-            /* @noinspection PhpUndefinedVariableInspection */
-            throw new DisplayException(__('exceptions.allocations.parse_failed', ['ip' => $underlying, 'error' => $exception->getMessage()]), $exception);
+        $host = $parts[0];
+        $underlying = filter_var($host, FILTER_VALIDATE_IP)
+            ? $host
+            : gethostbyname($host);
+
+        if (!filter_var($underlying, FILTER_VALIDATE_IP)) {
+            throw new DisplayException(__('exceptions.allocations.invalid_ip_resolved', ['ip' => $underlying, 'input' => $input]));
         }
 
-        $this->connection->beginTransaction();
-        foreach ($parsed as $ip) {
-            foreach ($data['allocation_ports'] as $port) {
-                if (!is_digit($port) && !preg_match(self::PORT_RANGE_REGEX, $port)) {
-                    throw new InvalidPortMappingException($port);
-                }
+        try {
+            $parsed = Network::parse(is_null($prefix) ? $underlying : $underlying . '/' . $prefix);
+        } catch (\Exception $exception) {
+            throw new DisplayException(__('exceptions.allocations.parse_failed', ['ip' => $input, 'error' => $exception->getMessage()]), $exception);
+        }
 
-                $insertData = [];
-                if (preg_match(self::PORT_RANGE_REGEX, $port, $matches)) {
-                    $block = range($matches[1], $matches[2]);
+        return $this->connection->transaction(function () use ($parsed, $data, $node) {
+            $before = $this->connection->table('allocations')->where('node_id', $node->id)->count();
+            $attempts = 0;
 
-                    if (count($block) > self::PORT_RANGE_LIMIT) {
-                        throw new TooManyPortsInRangeException();
+            foreach ($parsed as $ip) {
+                foreach ($data['allocation_ports'] as $port) {
+                    if (!is_digit($port) && !preg_match(self::PORT_RANGE_REGEX, $port)) {
+                        throw new InvalidPortMappingException($port);
                     }
 
-                    if ((int) $matches[1] <= self::PORT_FLOOR || (int) $matches[2] > self::PORT_CEIL) {
-                        throw new PortOutOfRangeException();
-                    }
+                    $insertData = [];
+                    if (preg_match(self::PORT_RANGE_REGEX, $port, $matches)) {
+                        $block = range($matches[1], $matches[2]);
 
-                    foreach ($block as $unit) {
+                        if (count($block) > self::PORT_RANGE_LIMIT) {
+                            throw new TooManyPortsInRangeException();
+                        }
+
+                        if ((int) $matches[1] <= self::PORT_FLOOR || (int) $matches[2] > self::PORT_CEIL) {
+                            throw new PortOutOfRangeException();
+                        }
+
+                        foreach ($block as $unit) {
+                            $ipString = $ip->__toString();
+
+                            // Validate the IP string before insertion
+                            if (!filter_var($ipString, FILTER_VALIDATE_IP)) {
+                                throw new DisplayException(__('exceptions.allocations.invalid_ip_generated', ['ip' => $ipString]));
+                            }
+
+                            $insertData[] = [
+                                'node_id' => $node->id,
+                                'ip' => $ipString,
+                                'port' => (int) $unit,
+                                'ip_alias' => array_get($data, 'allocation_alias'),
+                                'server_id' => null,
+                            ];
+                        }
+                    } else {
+                        if ((int) $port <= self::PORT_FLOOR || (int) $port > self::PORT_CEIL) {
+                            throw new PortOutOfRangeException();
+                        }
+
                         $ipString = $ip->__toString();
-                        
+
                         // Validate the IP string before insertion
                         if (!filter_var($ipString, FILTER_VALIDATE_IP)) {
                             throw new DisplayException(__('exceptions.allocations.invalid_ip_generated', ['ip' => $ipString]));
                         }
-                        
+
                         $insertData[] = [
                             'node_id' => $node->id,
                             'ip' => $ipString,
-                            'port' => (int) $unit,
+                            'port' => (int) $port,
                             'ip_alias' => array_get($data, 'allocation_alias'),
                             'server_id' => null,
                         ];
                     }
-                } else {
-                    if ((int) $port <= self::PORT_FLOOR || (int) $port > self::PORT_CEIL) {
-                        throw new PortOutOfRangeException();
-                    }
 
-                    $ipString = $ip->__toString();
-                    
-                    // Validate the IP string before insertion
-                    if (!filter_var($ipString, FILTER_VALIDATE_IP)) {
-                        throw new DisplayException(__('exceptions.allocations.invalid_ip_generated', ['ip' => $ipString]));
-                    }
-                    
-                    $insertData[] = [
-                        'node_id' => $node->id,
-                        'ip' => $ipString,
-                        'port' => (int) $port,
-                        'ip_alias' => array_get($data, 'allocation_alias'),
-                        'server_id' => null,
-                    ];
+                    $attempts += count($insertData);
+                    $this->repository->insertIgnore($insertData);
                 }
-
-                $this->repository->insertIgnore($insertData);
             }
-        }
 
-        $this->connection->commit();
+            $after = $this->connection->table('allocations')->where('node_id', $node->id)->count();
+            $created = max(0, $after - $before);
+
+            return [
+                'created' => $created,
+                'skipped' => max(0, $attempts - $created),
+            ];
+        });
     }
 }

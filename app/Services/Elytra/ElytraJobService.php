@@ -8,6 +8,7 @@ use Pterodactyl\Models\Server;
 use Pterodactyl\Models\ElytraJob;
 use Illuminate\Support\Facades\Log;
 use Pterodactyl\Contracts\Elytra\Job;
+use Pterodactyl\Exceptions\DisplayException;
 use Pterodactyl\Repositories\Elytra\ElytraRepository;
 
 class ElytraJobService
@@ -23,7 +24,7 @@ class ElytraJobService
     private function discoverHandlers(): void
     {
         $handlerClasses = [
-            \Pterodactyl\Services\Elytra\Jobs\BackupJob::class,
+            Jobs\BackupJob::class,
         ];
 
         foreach ($handlerClasses as $handlerClass) {
@@ -126,11 +127,11 @@ class ElytraJobService
             ->first();
 
         if (!$job) {
-            throw new \Exception(__('exceptions.client.jobs.not_found'));
+            throw new DisplayException(__('exceptions.client.jobs.not_found'));
         }
 
         if (!in_array($job->status, [ElytraJob::STATUS_PENDING, ElytraJob::STATUS_SUBMITTED, ElytraJob::STATUS_RUNNING])) {
-            throw new \Exception(__('exceptions.elytra.cannot_cancel'));
+            throw new DisplayException(__('exceptions.elytra.cannot_cancel'));
         }
 
         $handler = $this->getJobHandler($job->job_type);
@@ -199,6 +200,7 @@ class ElytraJobService
             Log::warning('Received status update for unknown job', [
                 'elytra_job_id' => $elytraJobId,
             ]);
+
             return;
         }
 
@@ -244,7 +246,6 @@ class ElytraJobService
             'progress' => $statusData['progress'] ?? 0,
         ]);
     }
-
 
     private function fireJobStatusEvent(ElytraJob $job, array $statusData): void
     {
@@ -313,7 +314,7 @@ class ElytraJobService
     public function getJobHandler(string $jobType): Job
     {
         if (!isset($this->jobHandlers[$jobType])) {
-            throw new \Exception(__('exceptions.elytra.no_handler', ['type' => $jobType]));
+            throw new DisplayException(__('exceptions.elytra.no_handler', ['type' => $jobType]));
         }
 
         return $this->jobHandlers[$jobType];
